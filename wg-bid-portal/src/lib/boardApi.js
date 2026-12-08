@@ -1,4 +1,4 @@
-import { hub } from './supabase.js';
+import { hub, portal } from './supabase.js';
 import { config } from './config.js';
 
 export async function fetchBoard() {
@@ -12,19 +12,23 @@ export async function fetchBoard() {
   return data ?? [];
 }
 
-// Cleaner bids go through the submit-bid Edge Function (see supabase/functions/submit-bid).
-// The bids table has no public policies, so nothing writes to it from the browser directly.
-export async function submitBid(payload) {
+const coded = (code, message) => { const e = new Error(message || code); e.code = code; return e; };
+
+// Cleaner bids go through the submit-bid Edge Function (see supabase/functions/submit-bid) with the cleaner's
+// session token. The bids table has no public policies, so nothing writes to it from the browser directly.
+async function callSubmitBid(payload) {
+  const { data } = portal ? await portal.auth.getSession() : { data: {} };
+  const token = data?.session?.access_token;
+  if (!token) throw coded('session_expired');
   const res = await fetch(`${config.portalUrl}/functions/v1/submit-bid`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', apikey: config.portalAnonKey },
+    headers: { 'Content-Type': 'application/json', apikey: config.portalAnonKey, Authorization: `Bearer ${token}` },
     body: JSON.stringify(payload),
   });
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const err = new Error(body.error || 'submit_failed');
-    err.code = body.code || 'generic';
-    throw err;
-  }
+  if (!res.ok) throw coded(body.code || 'generic', body.error);
   return body;
 }
+
+export const submitBid = (payload) => callSubmitBid(payload);
+export const fetchProfile = async () => (await callSubmitBid({ action: 'me' })).user;

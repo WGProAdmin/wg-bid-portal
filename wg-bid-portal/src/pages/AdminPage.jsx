@@ -3,16 +3,18 @@ import { Download, Plus } from 'lucide-react';
 import { useI18n } from '../i18n/index.jsx';
 import { portalConfigured } from '../lib/config.js';
 import { money } from '../lib/format.js';
-import { approveBid, cancelListing, currentSession, denyBid, listListings, onAuthChange, signOut } from '../lib/adminApi.js';
+import { approveBid, cancelListing, denyBid, listListings } from '../lib/adminApi.js';
+import { useAuth } from '../auth/AuthContext.jsx';
 import AdminLogin from '../components/AdminLogin.jsx';
 import ExportPanel from '../components/ExportPanel.jsx';
 import ListingForm from '../components/ListingForm.jsx';
 import ListingGroup from '../components/ListingGroup.jsx';
 import { Empty, Loading, Notice } from '../components/States.jsx';
 
-export default function AdminPage({ onSignedInChange }) {
+export default function AdminPage() {
   const { t } = useI18n();
-  const [session, setSession] = useState(undefined); // undefined = still checking
+  const { session, userId, signOut } = useAuth();
+  const [denied, setDenied] = useState(false); // signed in, but not an admin (for example a cleaner)
   const [notice, setNotice] = useState('');
   const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -24,18 +26,17 @@ export default function AdminPage({ onSignedInChange }) {
   const [busyId, setBusyId] = useState(null);
 
   useEffect(() => {
-    let live = true;
-    currentSession().then((s) => { if (live) setSession(s); });
-    const sub = onAuthChange((s) => setSession(s));
-    return () => { live = false; sub.unsubscribe(); };
-  }, []);
+    setDenied(false);
+    setListings([]);
+    if (userId) setNotice('');
+  }, [userId]);
 
-  useEffect(() => { onSignedInChange(Boolean(session)); }, [session, onSignedInChange]);
-
+  // A cleaner who opens this page keeps their session; only an expired one is cleared.
   const authFailed = useCallback((code) => {
-    setNotice(code === 'not_admin' ? t('admin.notAdmin') : t('admin.sessionExpired'));
+    if (code === 'not_admin') { setDenied(true); setListings([]); return; }
+    setNotice(t('admin.sessionExpired'));
     signOut();
-  }, [t]);
+  }, [t, signOut]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -50,7 +51,7 @@ export default function AdminPage({ onSignedInChange }) {
     }
   }, [authFailed]);
 
-  useEffect(() => { if (session) load(); }, [session, load]);
+  useEffect(() => { if (userId) load(); }, [userId, load]);
 
   const run = async (id, fn) => {
     setBusyId(id);
@@ -75,7 +76,7 @@ export default function AdminPage({ onSignedInChange }) {
     return listings.filter((l) => {
       if (statusFilter !== 'all' && l.status !== statusFilter) return false;
       if (!q) return true;
-      const hay = [l.property?.name, l.property?.property_id, ...l.bids.flatMap((b) => [b.cleaner_name, b.cleaner_email, b.cleaner_phone])].filter(Boolean).join(' ').toLowerCase();
+      const hay = [l.property?.name, l.property?.property_id, l.property?.address, ...l.bids.flatMap((b) => [b.cleaner_name, b.cleaner_email, b.cleaner_phone])].filter(Boolean).join(' ').toLowerCase();
       return hay.includes(q);
     });
   }, [listings, statusFilter, search]);
@@ -83,6 +84,17 @@ export default function AdminPage({ onSignedInChange }) {
   if (!portalConfigured) return <Notice>{t('admin.notConfigured')}</Notice>;
   if (session === undefined) return <Loading label={t('common.loading')} />;
   if (!session) return <AdminLogin notice={notice} />;
+  if (denied) {
+    return (
+      <div className="login">
+        <div className="panel">
+          <h3 style={{ marginBottom: 14 }}>{t('admin.title')}</h3>
+          <Notice>{t('admin.notAdmin')}</Notice>
+          <button type="button" className="btn" onClick={signOut}>{t('admin.switchAccount')}</button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div>

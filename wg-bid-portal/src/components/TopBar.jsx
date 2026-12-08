@@ -1,9 +1,10 @@
 import { LogOut } from 'lucide-react';
 import { useI18n } from '../i18n/index.jsx';
-import { signOut } from '../lib/adminApi.js';
+import { useAuth } from '../auth/AuthContext.jsx';
 
-export default function TopBar({ view, onNavigate, signedIn }) {
+export default function TopBar({ view, onNavigate }) {
   const { t, lang, setLang } = useI18n();
+  const { session, signOut } = useAuth();
   return (
     <header className="topbar">
       <div className="topbar-inner">
@@ -17,7 +18,7 @@ export default function TopBar({ view, onNavigate, signedIn }) {
         <nav className="topbar-actions" aria-label="Main">
           <button className="nav-btn" aria-current={view === 'board' ? 'page' : undefined} onClick={() => onNavigate('board')}>{t('nav.properties')}</button>
           <button className="nav-btn" aria-current={view === 'admin' ? 'page' : undefined} onClick={() => onNavigate('admin')}>{t('nav.admin')}</button>
-          {signedIn && (
+          {session && (
             <button className="nav-btn" onClick={() => signOut().then(() => onNavigate('board'))}>
               <LogOut size={16} aria-hidden="true" />{t('nav.signOut')}
             </button>

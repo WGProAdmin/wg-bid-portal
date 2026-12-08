@@ -10,7 +10,6 @@ const readView = () => (window.location.hash === '#admin' ? 'admin' : 'board');
 export default function App() {
   const { lang } = useI18n();
   const [view, setView] = useState(readView);
-  const [signedIn, setSignedIn] = useState(false);
 
   useEffect(() => {
     const onHash = () => setView(readView());
@@ -24,9 +23,9 @@ export default function App() {
 
   return (
     <>
-      <TopBar view={view} onNavigate={go} signedIn={signedIn} />
+      <TopBar view={view} onNavigate={go} />
       <main className="page">
-        {view === 'admin' ? <AdminPage onSignedInChange={setSignedIn} onLeave={() => go('board')} /> : <BoardPage />}
+        {view === 'admin' ? <AdminPage /> : <BoardPage />}
       </main>
     </>
   );
