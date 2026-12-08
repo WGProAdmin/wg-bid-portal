@@ -1,5 +1,10 @@
+// Cleaner-typed text (names, notes) ends up in spreadsheets, so anything that would run as a formula gets a leading quote.
+// Plain numbers and phone numbers such as +14805550101 are left alone.
+const looksLikeFormula = (s) => /^[=@\t\r]/.test(s) || (/^[+-]/.test(s) && !/^[+-]?[\d\s().-]+$/.test(s));
+
 const csvCell = (v) => {
-  const s = v === undefined || v === null ? '' : String(v);
+  const raw = v === undefined || v === null ? '' : String(v);
+  const s = looksLikeFormula(raw) ? "'" + raw : raw;
   return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 };
 

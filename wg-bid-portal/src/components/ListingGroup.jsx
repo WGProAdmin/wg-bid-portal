@@ -1,12 +1,14 @@
 import { Check, MapPin, X } from 'lucide-react';
 import { useI18n } from '../i18n/index.jsx';
 import { formatDate, money } from '../lib/format.js';
+import BidHistory from './BidHistory.jsx';
 
 const Status = ({ value, t }) => <span className={'status status-' + value}>{t('status.' + value)}</span>;
 
 export default function ListingGroup({ listing, busyId, onApprove, onDeny, onCancel }) {
   const { t, lang } = useI18n();
-  const place = [listing.property?.city, listing.property?.state].filter(Boolean).join(', ');
+  const place = [listing.property?.address, listing.property?.city, listing.property?.state].filter(Boolean).join(', ');
+  const code = listing.property?.property_id;
   const range = [money(listing.target_payout_min), money(listing.target_payout_max)].filter(Boolean).join(' – ');
   const isOpen = listing.status === 'open';
 
@@ -14,7 +16,10 @@ export default function ListingGroup({ listing, busyId, onApprove, onDeny, onCan
     <section className="listing">
       <div className="listing-head">
         <div>
-          <h3>{listing.property?.name || listing.property_id}</h3>
+          <div className="title-row">
+            <h3>{listing.property?.name || listing.property_id}</h3>
+            {code && <span className="code" title={t('property.code')}>{code}</span>}
+          </div>
           <div className="meta">
             {place && <><MapPin size={13} aria-hidden="true" style={{ verticalAlign: '-2px' }} /> {place}</>}
             {range && <> · {range}</>}
@@ -71,6 +76,8 @@ export default function ListingGroup({ listing, busyId, onApprove, onDeny, onCan
           </table>
         </div>
       )}
+
+      <BidHistory listing={listing} />
     </section>
   );
 }

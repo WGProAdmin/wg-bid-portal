@@ -1,30 +1,49 @@
-import { useState } from 'react';
-import { CheckCircle2, Send } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { CheckCircle2, Send, UserCheck } from 'lucide-react';
 import { useI18n } from '../i18n/index.jsx';
+import { useAuth } from '../auth/AuthContext.jsx';
 import { submitBid } from '../lib/boardApi.js';
-import { digitsOnly, looksLikeEmail } from '../lib/format.js';
-import { FieldError } from './States.jsx';
+import { digitsOnly } from '../lib/format.js';
+import CleanerSignIn from './CleanerSignIn.jsx';
+import { FieldError, Notice } from './States.jsx';
 
-const EMPTY = { name: '', phone: '', email: '', amount: '', notes: '' };
+const EMPTY = { phone: null, amount: '', notes: '' }; // phone null = untouched, so the account's number shows
 
 export default function BidForm({ listing }) {
   const { t, lang } = useI18n();
+  const { session, userId, profile, profileError, retryProfile, endSession } = useAuth();
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
 
+  // A different person signing in on the same device starts with a clean form. An expired session keeps what was typed.
+  const lastUser = useRef(userId);
+  useEffect(() => {
+    if (!userId) return;
+    if (lastUser.current && lastUser.current !== userId) { setForm(EMPTY); setErrors({}); setFormError(''); setDone(false); }
+    lastUser.current = userId;
+  }, [userId]);
+
+  if (session === undefined) return <p className="muted" role="status">{t('common.loading')}</p>;
+  if (!session) return <CleanerSignIn idPrefix={`signin-${listing.listing_id}`} />;
+  if (profileError) {
+    return (
+      <Notice>
+        {t('signin.profileError')}{' '}
+        <button type="button" className="btn btn-small" onClick={retryProfile}>{t('signin.retry')}</button>
+      </Notice>
+    );
+  }
+  if (!profile) return <p className="muted" role="status">{t('common.loading')}</p>;
+
   const set = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
+  const phone = form.phone ?? profile.phone ?? '';
 
   const validate = () => {
     const next = {};
-    if (form.name.trim().length < 2) next.name = t('bid.errors.name');
-    const hasPhone = form.phone.trim() !== '';
-    const hasEmail = form.email.trim() !== '';
-    if (!hasPhone && !hasEmail) next.contact = t('bid.errors.contact');
-    if (hasPhone && digitsOnly(form.phone).length < 10) next.phone = t('bid.errors.phone');
-    if (hasEmail && !looksLikeEmail(form.email)) next.email = t('bid.errors.email');
+    if (phone.trim() !== '' && digitsOnly(phone).length < 10) next.phone = t('bid.errors.phone');
     const amount = Number(form.amount);
     if (!Number.isInteger(amount) || amount <= 0) next.amount = t('bid.errors.amount');
     return next;
@@ -41,9 +60,7 @@ export default function BidForm({ listing }) {
       await submitBid({
         listing_id: listing.listing_id,
         property_id: listing.property_id,
-        cleaner_name: form.name.trim(),
-        cleaner_phone: form.phone.trim() || null,
-        cleaner_email: form.email.trim().toLowerCase() || null,
+        cleaner_phone: phone.trim() || null,
         bid_amount: Number(form.amount),
         notes: form.notes.trim() || null,
         language: lang,
@@ -51,8 +68,12 @@ export default function BidForm({ listing }) {
       setDone(true);
       setForm(EMPTY);
     } catch (err) {
-      const known = ['listing_closed', 'duplicate_bid'];
-      setFormError(t('bid.errors.' + (known.includes(err.code) ? err.code : 'generic')));
+      if (err.code === 'session_expired' || err.code === 'sign_in_required') endSession('session_expired');
+      else if (err.code === 'account_inactive') endSession('account_inactive');
+      else {
+        const known = ['listing_closed', 'duplicate_bid'];
+        setFormError(t('bid.errors.' + (known.includes(err.code) ? err.code : 'generic')));
+      }
     } finally {
       setBusy(false);
     }
@@ -76,20 +97,17 @@ export default function BidForm({ listing }) {
   return (
     <form onSubmit={onSubmit} noValidate aria-label={t('bid.title')}>
       <h4 style={{ marginBottom: 10 }}>{t('bid.title')}</h4>
-      <div className="field">
-        <label htmlFor={id('name')}>{t('bid.name')}</label>
-        <input id={id('name')} type="text" autoComplete="name" value={form.name} onChange={(e) => set('name', e.target.value)} />
-        <FieldError>{errors.name}</FieldError>
+      <div className="account">
+        <UserCheck size={18} aria-hidden="true" />
+        <div>
+          <div>{t('bid.biddingAs', { name: profile.name })}</div>
+          <div className="hint">{[profile.teammate_id, profile.email].filter(Boolean).join(' · ')}</div>
+        </div>
       </div>
       <div className="field">
         <label htmlFor={id('phone')}>{t('bid.phone')}</label>
-        <input id={id('phone')} type="tel" inputMode="tel" autoComplete="tel" value={form.phone} onChange={(e) => set('phone', e.target.value)} />
+        <input id={id('phone')} type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => set('phone', e.target.value)} />
         <FieldError>{errors.phone}</FieldError>
-      </div>
-      <div className="field">
-        <label htmlFor={id('email')}>{t('bid.email')}</label>
-        <input id={id('email')} type="email" autoComplete="email" value={form.email} onChange={(e) => set('email', e.target.value)} />
-        <FieldError>{errors.email || errors.contact}</FieldError>
       </div>
       <div className="field">
         <label htmlFor={id('amount')}>{t('bid.amount')}</label>

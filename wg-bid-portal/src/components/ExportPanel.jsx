@@ -1,6 +1,7 @@
 import { Download } from 'lucide-react';
 import { useI18n } from '../i18n/index.jsx';
 import { downloadFile, toCsv } from '../lib/csv.js';
+import { historyCell } from '../lib/bidEvents.js';
 import { todayStamp } from '../lib/format.js';
 
 const flatten = (listings) => listings.flatMap((l) =>
@@ -10,6 +11,7 @@ const COLUMNS = [
   { label: 'listing_id', value: ({ l }) => l.id },
   { label: 'property_code', value: ({ l }) => l.property?.property_id },
   { label: 'property_name', value: ({ l }) => l.property?.name },
+  { label: 'address', value: ({ l }) => l.property?.address },
   { label: 'city', value: ({ l }) => l.property?.city },
   { label: 'state', value: ({ l }) => l.property?.state },
   { label: 'listing_status', value: ({ l }) => l.status },
@@ -27,6 +29,7 @@ const COLUMNS = [
   { label: 'decided_at', value: ({ b }) => b?.decided_at },
   { label: 'decided_by', value: ({ b }) => b?.decided_by },
   { label: 'notes', value: ({ b }) => b?.notes },
+  { label: 'history', value: ({ l, b }) => historyCell(l, b) },
 ];
 
 export default function ExportPanel({ listings }) {

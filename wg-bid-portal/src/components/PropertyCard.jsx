@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Bath, BedDouble, DollarSign, ExternalLink, MapPin, Maximize2, Users } from 'lucide-react';
 import { useI18n } from '../i18n/index.jsx';
-import { config } from '../lib/config.js';
 import { bathCount, money } from '../lib/format.js';
 import BidForm from './BidForm.jsx';
 
@@ -18,13 +17,15 @@ export default function PropertyCard({ listing }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const baths = bathCount(listing.full_bathrooms, listing.half_bathrooms);
-  const place = [listing.city, listing.state].filter(Boolean).join(', ');
-  const where = config.showStreetAddress && listing.address ? `${listing.address}, ${place}` : place;
+  const where = [listing.address, listing.city, listing.state].filter(Boolean).join(', ');
 
   return (
     <article className="card">
       <div className="card-head">
-        <h3>{listing.property_name}</h3>
+        <div className="title-row">
+          <h3>{listing.property_name}</h3>
+          {listing.property_code && <span className="code" title={t('property.code')}>{listing.property_code}</span>}
+        </div>
         {where && <div className="where"><MapPin size={14} aria-hidden="true" />{where}</div>}
       </div>
       <div className="card-body">
