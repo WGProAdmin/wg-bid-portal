@@ -6,7 +6,7 @@ export const config = {
   portalUrl: env.VITE_PORTAL_URL || '',
   portalAnonKey: env.VITE_PORTAL_ANON_KEY || '',
   unlistedFormUrl: env.VITE_UNLISTED_FORM_URL || '',
-  cleanerPortalUrl: env.VITE_CLEANER_PORTAL_URL || 'https://portal.wellandgood.pro',
+  cleanerPortalUrl: env.VITE_CLEANER_PORTAL_URL || 'https://wg-cleaner-portal.netlify.app',
 };
 
 export const boardConfigured = Boolean(config.hubUrl && config.hubAnonKey);
