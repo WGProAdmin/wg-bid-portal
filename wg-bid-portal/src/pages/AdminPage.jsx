@@ -5,7 +5,6 @@ import { portalConfigured } from '../lib/config.js';
 import { money } from '../lib/format.js';
 import { approveBid, cancelListing, denyBid, listListings } from '../lib/adminApi.js';
 import { useAuth } from '../auth/AuthContext.jsx';
-import AdminLogin from '../components/AdminLogin.jsx';
 import ExportPanel from '../components/ExportPanel.jsx';
 import ListingForm from '../components/ListingForm.jsx';
 import ListingGroup from '../components/ListingGroup.jsx';
@@ -13,8 +12,8 @@ import { Empty, Loading, Notice } from '../components/States.jsx';
 
 export default function AdminPage() {
   const { t } = useI18n();
-  const { session, userId, signOut } = useAuth();
-  const [denied, setDenied] = useState(false); // signed in, but not an admin (for example a cleaner)
+  const { userId, signOut, endSession } = useAuth();
+  const [denied, setDenied] = useState(false); // the server refused this account (for example its role changed after sign-in)
   const [notice, setNotice] = useState('');
   const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -31,12 +30,11 @@ export default function AdminPage() {
     if (userId) setNotice('');
   }, [userId]);
 
-  // A cleaner who opens this page keeps their session; only an expired one is cleared.
+  // A refused account keeps its session; only an expired one is ended, and the sign-in screen says why.
   const authFailed = useCallback((code) => {
     if (code === 'not_admin') { setDenied(true); setListings([]); return; }
-    setNotice(t('admin.sessionExpired'));
-    signOut();
-  }, [t, signOut]);
+    endSession('admin_session_expired');
+  }, [endSession]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -82,8 +80,6 @@ export default function AdminPage() {
   }, [listings, statusFilter, search]);
 
   if (!portalConfigured) return <Notice>{t('admin.notConfigured')}</Notice>;
-  if (session === undefined) return <Loading label={t('common.loading')} />;
-  if (!session) return <AdminLogin notice={notice} />;
   if (denied) {
     return (
       <div className="login">

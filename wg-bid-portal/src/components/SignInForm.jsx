@@ -5,7 +5,8 @@ import { useAuth } from '../auth/AuthContext.jsx';
 import { config } from '../lib/config.js';
 import { FieldError, Notice } from './States.jsx';
 
-export default function CleanerSignIn({ idPrefix }) {
+// One form for everyone. The heading and intro change with where it appears; the sign-in itself is always the same.
+export default function SignInForm({ idPrefix, titleKey = 'signin.title', bodyKey = 'signin.body' }) {
   const { t } = useI18n();
   const { signIn, endedCode } = useAuth();
   const [identifier, setIdentifier] = useState('');
@@ -29,9 +30,9 @@ export default function CleanerSignIn({ idPrefix }) {
   };
 
   return (
-    <form onSubmit={onSubmit} noValidate aria-label={t('signin.title')}>
-      <h4>{t('signin.title')}</h4>
-      <p className="hint" style={{ marginBottom: 10 }}>{t('signin.body')}</p>
+    <form onSubmit={onSubmit} noValidate aria-label={t(titleKey)}>
+      <h4>{t(titleKey)}</h4>
+      <p className="hint" style={{ marginBottom: 10 }}>{t(bodyKey)}</p>
       {endedCode && <Notice>{t('signin.errors.' + endedCode)}</Notice>}
       <div className="field">
         <label htmlFor={`${idPrefix}-id`}>{t('signin.identifier')}</label>
