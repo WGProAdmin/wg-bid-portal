@@ -1,7 +1,7 @@
 import { portal } from './supabase.js';
 import { config } from './config.js';
 
-// Admin calls go to the bids-admin Edge Function with the admin's Supabase Auth token.
+// Admin calls go to the bids-admin Edge Function with the signed-in user's Supabase Auth token.
 // The function accepts admins and regional directors; anyone else gets 403.
 
 async function call(action, payload) {
@@ -27,13 +27,3 @@ export const createListing = (payload) => call('create_listing', payload);
 export const cancelListing = (listing_id) => call('cancel_listing', { listing_id });
 export const approveBid = ({ bid_id, listing_id, payout_amount, awarded_user_id }) => call('approve_bid', { bid_id, listing_id, payout_amount, awarded_user_id });
 export const denyBid = (bid_id) => call('deny_bid', { bid_id });
-
-export async function signIn(email, password) {
-  if (!portal) throw new Error('not_configured');
-  const { error } = await portal.auth.signInWithPassword({ email, password });
-  if (error) throw error;
-}
-export async function sendReset(email) {
-  if (!portal) throw new Error('not_configured');
-  await portal.auth.resetPasswordForEmail(email);
-}

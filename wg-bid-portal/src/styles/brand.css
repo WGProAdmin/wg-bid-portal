@@ -61,6 +61,11 @@ a:hover { color: var(--true-blue); }
 .nav-btn { background: transparent; color: var(--clean-white); border: 1px solid transparent; border-radius: var(--radius); padding: 8px 14px; font: inherit; font-weight: 400; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
 .nav-btn:hover { border-color: var(--clean-white); }
 .nav-btn[aria-current='page'] { border-color: var(--clean-white); font-weight: 500; }
+.nav-user { color: var(--clean-white); font-weight: 300; font-size: 0.9rem; padding: 0 6px; }
+
+.dialog-backdrop { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, 0.5); }
+.dialog { position: relative; width: 100%; max-width: 420px; max-height: calc(100vh - 32px); overflow-y: auto; margin: 0; padding-top: 36px; }
+.dialog-close { position: absolute; top: 8px; right: 8px; padding: 4px 8px; }
 
 .lang-toggle { display: inline-flex; border: 1px solid var(--clean-white); border-radius: var(--radius); overflow: hidden; }
 .lang-toggle button { background: transparent; color: var(--clean-white); border: 0; padding: 7px 12px; font: inherit; font-size: 0.85rem; cursor: pointer; }

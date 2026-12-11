@@ -24,7 +24,7 @@ At cutover set the `REQUIRE_SIGN_IN` secret to `true` on the cleaner portal proj
 | Need | Source | Access |
 |---|---|---|
 | Open listings, payout range, beds, baths, zone, listing link | hub view `bid_board` | anon read |
-| Cleaner sign-in | cleaner portal Edge Function `auth-login` | Teammate ID or email, plus password |
+| Sign-in (cleaners, regional directors, admins) | cleaner portal Edge Function `auth-login` | Teammate ID or email, plus password. One form; the Admin option appears only when `submit-bid` `me` reports `can_admin` |
 | Submit a bid | cleaner portal Edge Function `submit-bid` | cleaner's Auth token; identity taken from the account |
 | Admin list, approve, deny, create and cancel listing, history | cleaner portal Edge Function `bids-admin` | Supabase Auth token (admin or regional director) |
 | Approved payout into pricing | hub RPC `approve_bid_listing`, called by `bids-admin` | service role only |
@@ -38,7 +38,7 @@ The portal keeps no property data of its own. Markets come from `bid_board.marke
 | Property cards, location filter | Board page, market filter from the hub |
 | Bid form (free-text name, amount) | Sign-in, then phone, whole-dollar amount, notes |
 | Admin approve and deny | Approve fills the listing and denies the rest; one approval per listing, enforced in the database |
-| Admin password / Firebase Auth | Supabase Auth (cleaner portal project) |
+| Admin password / Firebase Auth | The same sign-in as cleaners (Supabase Auth, cleaner portal project) |
 | Export Backup | CSV with contact fields and decision audit columns, plus JSON backup |
 | Add property, edit property, bulk CSV upload, location manager | Retired: properties and markets live in the hub. Admins add a listing for an existing hub property |
 | Monday.com unlisted property banner | Kept, new-tab link |

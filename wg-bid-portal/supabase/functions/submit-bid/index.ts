@@ -2,7 +2,8 @@
 // Identity: a signed-in cleaner (Supabase Auth session token in the Authorization header) is stored with their users.id and
 //   identity_verified = true; name and email come from their account, never from the request.
 //   Bids without a session are stored unverified until the REQUIRE_SIGN_IN secret is set to "true" at the cutover.
-// Actions: {action:"me"} returns the signed-in cleaner's name, email and phone. Any other request submits a bid.
+// Actions: {action:"me"} returns the signed-in user's name, email, phone, Teammate ID and whether they can open the admin
+//   dashboard (can_admin). Any other request submits a bid.
 // Secrets: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (this project), PROPDB_URL, PROPDB_SERVICE_ROLE_KEY (hub),
 //          ALLOWED_ORIGIN (the Netlify site origin; falls back to * until set), REQUIRE_SIGN_IN (optional).
 // Deploy with verify_jwt = false (the function does its own authentication).
@@ -69,7 +70,10 @@ Deno.serve(async (req: Request) => {
 
     if (b.action === "me") {
       if (!me) return fail(401, "sign_in_required", "Sign in first.");
-      return json({ user: { name: me.name, email: me.email, phone: me.phone ?? null, teammate_id: me.teammate_id ?? null } });
+      // can_admin only decides whether the page shows the Admin option. It lists the same roles bids-admin accepts, and
+      // bids-admin still checks the caller on every request.
+      const can_admin = ["admin", "teamlead"].includes(me.role);
+      return json({ user: { name: me.name, email: me.email, phone: me.phone ?? null, teammate_id: me.teammate_id ?? null, can_admin } });
     }
 
     if (!me && Deno.env.get("REQUIRE_SIGN_IN") === "true") return fail(401, "sign_in_required", "Sign in to place a bid.");

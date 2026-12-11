@@ -4,7 +4,7 @@ import { useI18n } from '../i18n/index.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { submitBid } from '../lib/boardApi.js';
 import { digitsOnly } from '../lib/format.js';
-import CleanerSignIn from './CleanerSignIn.jsx';
+import SignInForm from './SignInForm.jsx';
 import { FieldError, Notice } from './States.jsx';
 
 const EMPTY = { phone: null, amount: '', notes: '' }; // phone null = untouched, so the account's number shows
@@ -27,7 +27,7 @@ export default function BidForm({ listing }) {
   }, [userId]);
 
   if (session === undefined) return <p className="muted" role="status">{t('common.loading')}</p>;
-  if (!session) return <CleanerSignIn idPrefix={`signin-${listing.listing_id}`} />;
+  if (!session) return <SignInForm idPrefix={`signin-${listing.listing_id}`} />;
   if (profileError) {
     return (
       <Notice>
