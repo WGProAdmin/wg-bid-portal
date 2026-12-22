@@ -1,19 +1,27 @@
 // Resolves who is calling an edge function.
-//   1) A Supabase Auth session token in the Authorization header (preferred).
+//   1) A Supabase Auth session token in the Authorization header (preferred). Two kinds are accepted:
+//        - a cleaner portal session (users table: cleaners, regional directors, admins), resolved by resolveActor
+//        - a property database (hub) session for staff, resolved by resolveHubActor from the hub user_roles table
 //   2) The legacy actor {id, password} in the request body, compared with users.password.
 //      The legacy path is removed at the Auth cutover; callers do not change when that happens.
 // A request that carries a valid token never falls back to the body actor, so the two cannot be mixed.
 // `extra` lists additional users columns the caller needs on the result (for example assigned_locations).
-// Copied from bids-admin; keep the two files identical.
+// Shared by bids-admin and submit-bid; keep the two copies identical.
 
 export type Me = { id: string; role: string; email: string | null; notification_email: string | null; name: string | null; [extra: string]: any };
 export type Resolved = { me?: Me; reason?: string; via: 'token' | 'legacy' };
 
+// A hub staff member. `role` is what the bid portal cares about: admin, onboarding, or any other hub role as 'staff'.
+export type HubMe = { hub_user_id: string; email: string | null; name: string | null; hub_roles: string[]; role: 'admin' | 'onboarding' | 'staff' };
+export type HubResolved = { me?: HubMe; reason?: string };
+
 const BASE = ['id', 'role', 'email', 'notification_email', 'name'];
 const TOKEN_TTL_MS = 30_000;
 const tokenCache = new Map<string, { at: number; result: { me?: Me; reason?: string } }>();
+const hubCache = new Map<string, { at: number; result: HubMe }>();
+const HUB_PRIORITY = ['admin', 'onboarding', 'operations', 'team'];
 
-function bearer(req: Request): string | null {
+export function bearerToken(req: Request): string | null {
   const m = /^Bearer\s+(\S+)$/i.exec(req.headers.get('authorization') || '');
   return m ? m[1] : null;
 }
@@ -67,7 +75,7 @@ async function fromLegacy(admin: any, actor: any, extra: string[]): Promise<{ me
 // `fn` (optional) is the calling function's name; when given, every call logs one ACTOR_CHECK line with how the
 // caller was identified (via=token or via=legacy), which is how legacy traffic is measured before the cutover.
 export async function resolveActor(admin: any, req: Request, actor: any, extra: string[] = [], fn = ''): Promise<Resolved> {
-  const token = bearer(req);
+  const token = bearerToken(req);
   let out: Resolved | null = null;
   if (token) {
     const t = await fromToken(admin, token, extra);
@@ -79,4 +87,48 @@ export async function resolveActor(admin: any, req: Request, actor: any, extra: 
     else console.warn(`ACTOR_CHECK FAIL fn=${fn} via=${out.via} reason=${out.reason || 'unverified'}`);
   }
   return out;
+}
+
+// Identifies a property database (hub) login. `hub` is a service-role client for the hub project. The token is verified
+// with hub Auth, then the person's role comes from hub user_roles; a hub login with no role there (a client login, say)
+// is refused with reason 'no_hub_role'. Only successful lookups are cached, and only for 30 seconds.
+export async function resolveHubActor(hub: any, token: string, fn = ''): Promise<HubResolved> {
+  const hit = hubCache.get(token);
+  if (hit && Date.now() - hit.at < TOKEN_TTL_MS) return { me: hit.result };
+
+  let user: any = null;
+  try {
+    const { data, error } = await hub.auth.getUser(token);
+    if (!error && data && data.user && data.user.id) user = data.user;
+  } catch (e) {
+    console.error('ACTOR_CHECK hub token lookup failed:', String(e));
+  }
+  if (!user) {
+    if (fn) console.warn(`ACTOR_CHECK FAIL fn=${fn} via=hub reason=invalid_token`);
+    return { reason: 'invalid_token' };
+  }
+
+  const { data: rows, error } = await hub.from('user_roles').select('role, full_name, email').eq('user_id', user.id);
+  if (error) {
+    console.error('ACTOR_CHECK hub role lookup failed:', error.message);
+    return { reason: 'roles_unavailable' };
+  }
+  if (!rows || !rows.length) {
+    if (fn) console.warn(`ACTOR_CHECK FAIL fn=${fn} via=hub reason=no_hub_role`);
+    return { reason: 'no_hub_role' };
+  }
+
+  const roles: string[] = rows.map((r: any) => String(r.role));
+  const best = HUB_PRIORITY.find((r) => roles.includes(r)) || roles[0];
+  const me: HubMe = {
+    hub_user_id: user.id,
+    email: user.email ?? rows[0].email ?? null,
+    name: (rows.find((r: any) => r.full_name) || {}).full_name ?? user.email ?? null,
+    hub_roles: roles,
+    role: best === 'admin' ? 'admin' : best === 'onboarding' ? 'onboarding' : 'staff',
+  };
+  if (hubCache.size > 500) hubCache.clear();
+  hubCache.set(token, { at: Date.now(), result: me });
+  if (fn) console.log(`ACTOR_CHECK OK fn=${fn} via=hub role=${me.role}`);
+  return { me };
 }

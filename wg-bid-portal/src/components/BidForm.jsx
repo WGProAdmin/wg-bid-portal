@@ -11,7 +11,7 @@ const EMPTY = { phone: null, amount: '', notes: '' }; // phone null = untouched,
 
 export default function BidForm({ listing }) {
   const { t, lang } = useI18n();
-  const { session, userId, profile, profileError, retryProfile, endSession } = useAuth();
+  const { session, userId, source, profile, profileError, retryProfile, endSession } = useAuth();
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
@@ -37,6 +37,8 @@ export default function BidForm({ listing }) {
     );
   }
   if (!profile) return <p className="muted" role="status">{t('common.loading')}</p>;
+  // Office staff who sign in with a property database login can open Admin but cannot bid.
+  if (source === 'hub') return <Notice>{t('bid.staffCannotBid')}</Notice>;
 
   const set = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
   const phone = form.phone ?? profile.phone ?? '';
@@ -59,7 +61,9 @@ export default function BidForm({ listing }) {
     try {
       await submitBid({
         listing_id: listing.listing_id,
-        property_id: listing.property_id,
+        // A listing for a potential property has no property ID yet; it carries the potential property's ID instead.
+        property_id: listing.property_id || undefined,
+        prospect_id: listing.property_id ? undefined : listing.prospect_id,
         cleaner_phone: phone.trim() || null,
         bid_amount: Number(form.amount),
         notes: form.notes.trim() || null,
