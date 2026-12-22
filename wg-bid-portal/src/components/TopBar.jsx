@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthContext.jsx';
 export default function TopBar({ view, onNavigate, onSignIn }) {
   const { t, lang, setLang } = useI18n();
   const { session, profile, isAdmin, signOut } = useAuth();
+  const waiting = profile && profile.pending_requests > 0 ? profile.pending_requests : 0; // cleaner requests waiting for the team
   return (
     <header className="topbar">
       <div className="topbar-inner">
@@ -17,7 +18,12 @@ export default function TopBar({ view, onNavigate, onSignIn }) {
         </div>
         <nav className="topbar-actions" aria-label="Main">
           <button className="nav-btn" aria-current={view === 'board' ? 'page' : undefined} onClick={() => onNavigate('board')}>{t('nav.properties')}</button>
-          {isAdmin && <button className="nav-btn" aria-current={view === 'admin' ? 'page' : undefined} onClick={() => onNavigate('admin')}>{t('nav.admin')}</button>}
+          {isAdmin && (
+            <button className="nav-btn" aria-current={view === 'admin' ? 'page' : undefined} onClick={() => onNavigate('admin')}>
+              {t('nav.admin')}
+              {waiting > 0 && <span className="nav-badge" aria-label={t('nav.requestsWaiting', { n: waiting })}>{waiting}</span>}
+            </button>
+          )}
           {session === null && (
             <button className="nav-btn" onClick={onSignIn}>
               <LogIn size={16} aria-hidden="true" />{t('nav.signIn')}

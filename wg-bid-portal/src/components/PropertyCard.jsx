@@ -30,6 +30,7 @@ export default function PropertyCard({ listing }) {
       </div>
       <div className="card-body">
         <div className="pills">
+          {listing.is_prospect && <span className="pill">{t('property.newProperty')}</span>}
           {listing.market_name && <span className="pill">{listing.market_name}</span>}
           {listing.color_zone && <span className="pill">{t('property.zone', { zone: listing.color_zone })}</span>}
           {listing.sleep_count > 0 && <span className="pill"><Users size={13} aria-hidden="true" />{t('property.sleeps', { n: listing.sleep_count })}</span>}

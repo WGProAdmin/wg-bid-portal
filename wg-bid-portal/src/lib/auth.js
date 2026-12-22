@@ -1,4 +1,4 @@
-import { portal } from './supabase.js';
+import { hubAuth, portal } from './supabase.js';
 import { config } from './config.js';
 
 const coded = (code) => { const e = new Error(code); e.code = code; return e; };
@@ -28,19 +28,32 @@ async function loginViaPortal(identifier, password) {
   if (error) throw coded('generic');
 }
 
-// 'local' ends this browser's session only, so signing out here never signs a cleaner out of the cleaner portal elsewhere.
+// Order for an email: the shared cleaner portal sign-in, then the older direct cleaner portal route, then the property
+// database (hub) login that office staff already use. A Teammate ID has no email, so it only ever uses the first step.
+// Anything other than "wrong password for this route" is final, so a lockout or an inactive account is never retried.
 export async function signInUser(identifier, password) {
   if (!portal) throw coded('generic');
   const typed = identifier.trim();
   try {
     await loginViaPortal(typed, password);
   } catch (err) {
-    // Admins and directors used to sign in with email and password straight against Supabase Auth. If the shared login
-    // cannot start a session for an email, try that route once so nobody loses access. Anything else is final.
     if (!typed.includes('@') || !['invalid', 'no_session'].includes(err.code)) throw err;
-    const { error } = await portal.auth.signInWithPassword({ email: typed, password });
-    if (error) throw error.status === 429 ? coded('too_many') : err;
+
+    const direct = await portal.auth.signInWithPassword({ email: typed, password });
+    if (!direct.error) return;
+    if (direct.error.status === 429) throw coded('too_many');
+
+    if (hubAuth) {
+      const staff = await hubAuth.auth.signInWithPassword({ email: typed, password });
+      if (!staff.error) return;
+      if (staff.error.status === 429) throw coded('too_many');
+    }
+    throw err;
   }
 }
 
-export const signOutHere = () => (portal ? portal.auth.signOut({ scope: 'local' }) : Promise.resolve());
+// 'local' ends this browser's sessions only, so signing out here never signs a cleaner out of the cleaner portal elsewhere.
+export const signOutHere = () => Promise.all([
+  portal ? portal.auth.signOut({ scope: 'local' }) : null,
+  hubAuth ? hubAuth.auth.signOut({ scope: 'local' }) : null,
+]);
